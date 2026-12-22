@@ -157,7 +157,13 @@ class DiveAccessibilityService : AccessibilityService() {
                 .put("focused", node.isFocused)
                 .put("visible", true)
             if (node.isCheckable) {
-                obj.put("checked", node.isChecked)
+                val checked = if (Build.VERSION.SDK_INT >= 36) {
+                    node.checked == AccessibilityNodeInfo.CHECKED_STATE_TRUE
+                } else {
+                    @Suppress("DEPRECATION")
+                    node.isChecked
+                }
+                obj.put("checked", checked)
             }
             out.put(obj)
         }

@@ -1,6 +1,7 @@
 package com.localdive.app.model
 
 import android.content.Context
+import android.os.StatFs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,7 +59,8 @@ sealed interface DownloadState {
 
 /**
  * Built-in Hugging Face `.litertlm` downloader with streaming writes into app-private filesDir
- * (never bundles huge weights inside the APK). Supports resume via HTTP Range header.
+ * (never bundles huge weights inside the APK). Supports resume via HTTP Range header
+ * and validates available storage before downloading.
  */
 class ModelDownloader(private val context: Context) {
     private val _state = MutableStateFlow<DownloadState>(DownloadState.Idle)
@@ -69,6 +71,16 @@ class ModelDownloader(private val context: Context) {
 
     fun modelsDir(): File = File(context.getExternalFilesDir(null) ?: context.filesDir, "models").apply {
         mkdirs()
+    }
+
+    fun availableStorageBytes(): Long = runCatching {
+        val stat = StatFs(modelsDir().absolutePath)
+        stat.availableBytes
+    }.getOrDefault(Long.MAX_VALUE)
+
+    fun hasEnoughStorage(requiredBytes: Long, reserveBytes: Long = 512L * 1024L * 1024L): Boolean {
+        if (requiredBytes <= 0L) return availableStorageBytes() > reserveBytes
+        return availableStorageBytes() >= requiredBytes + reserveBytes
     }
 
     suspend fun download(preset: ModelPreset): Result<String> = withContext(Dispatchers.IO) {
@@ -94,7 +106,14 @@ class ModelDownloader(private val context: Context) {
                 val isResume = code == HttpURLConnection.HTTP_PARTIAL
                 val startOffset = if (isResume) existing else 0L
                 val contentLen = conn.contentLengthLong
+                val remainingBytes = if (contentLen > 0L) contentLen else 0L
                 val totalBytes = if (contentLen > 0L) startOffset + contentLen else -1L
+
+                if (remainingBytes > 0L && !hasEnoughStorage(remainingBytes)) {
+                    val needMb = (remainingBytes + 512L * 1024L * 1024L) / (1024L * 1024L)
+                    val freeMb = availableStorageBytes() / (1024L * 1024L)
+                    error("Not enough free storage (need ~${needMb} MB including buffer, have ${freeMb} MB).")
+                }
 
                 var downloaded = startOffset
                 var lastEmit = 0L

@@ -9,9 +9,9 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
-import com.google.ai.edge.litertlm.ExperimentalApi
-import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingMode
 import com.google.ai.edge.litertlm.ThinkingConfig
 import com.localdive.app.core.ComputeBackend
 import com.localdive.app.core.SettingsSnapshot
@@ -108,7 +108,6 @@ class LiteRtModelProvider(private val context: Context) : ModelProvider {
         }
     }
 
-    @OptIn(ExperimentalApi::class)
     private fun tryInitEngine(
         path: String,
         backendChoice: ComputeBackend,
@@ -121,13 +120,18 @@ class LiteRtModelProvider(private val context: Context) : ModelProvider {
             null
         }
         val cacheDir = File(context.cacheDir, "litert_cache").apply { mkdirs() }.absolutePath
+        val specConfig = if (settings.enableMtp && backendChoice == ComputeBackend.GPU) {
+            SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.ADAPTIVE)
+        } else {
+            SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.OFF)
+        }
 
-        ExperimentalFlags.enableSpeculativeDecoding = settings.enableMtp && backendChoice == ComputeBackend.GPU
         val config = EngineConfig(
             modelPath = path,
             backend = backend,
             visionBackend = visionBackend,
             cacheDir = cacheDir,
+            speculativeDecodingConfig = specConfig,
         )
         val instance = Engine(config)
         instance.initialize()
