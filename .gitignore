@@ -1,0 +1,26 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Rust build artifacts (arm64 .so built into jniLibs by scripts/build_rust_android.sh)
+rust/target/
+app/src/main/jniLibs/arm64-v8a/*.so
+
+# Signing keys & local models (never commit multi-GB weights!)
+*.jks
+*.keystore
+*.litertlm
+*.task
+*.gguf
+*.part
+
+# OS / editor
+.DS_Store
+Thumbs.db

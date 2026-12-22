@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">LocalDive</string>
+    <string name="accessibility_service_label">LocalDive Screen Agent</string>
+    <string name="accessibility_service_description">Lets your local on-device AI read screen layouts and perform approved taps, scrolls, and typing. Screen data stays on your device unless you explicitly enable a LAN server.</string>
+</resources>
